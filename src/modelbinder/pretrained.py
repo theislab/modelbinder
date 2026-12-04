@@ -105,19 +105,25 @@ class PretrainedConfig(ComponentConfig):
             card.write_text(new_card, encoding="utf-8")
 
     @classmethod
-    def load_folder(cls, path_or_repo_id: str | Path, *, revision: str | None = None) -> tuple[Self, Path]:
+    def load_folder(
+        cls, path_or_repo_id: str | Path, *, revision: str | None = None, subfolder: str | None = None
+    ) -> tuple[Self, Path]:
         """Read a config of this family and return it with the local folder containing it.
 
         Pass a local folder or a Hugging Face Hub repo ID (``"org/name"``). For a Hub repo, ``revision`` selects the
-        snapshot, and only ``config.json`` and the weights are downloaded. Build the modules from the config, then
-        restore their weights with :func:`load_modules`.
+        snapshot, and only ``config.json`` and the weights are downloaded. ``subfolder`` reads a saved folder inside
+        it, e.g. ``"model"`` for a run that keeps its model there. Build the modules from the config, then restore
+        their weights with :func:`load_modules`.
 
         :raises FileNotFoundError: If there is no such local folder or Hub repo.
-        :raises ValueError: If ``revision`` is given for a local folder.
+        :raises ValueError: If ``revision`` is given for a local folder, or ``subfolder`` is absolute or has ``..``.
         :raises pydantic_core.ValidationError: If ``config.json`` is not a spec, is outside this family, names an
             unknown type, or fails to validate.
         :raises ImportError: If the entry point of a type's namespace fails to import.
         """
+        inner = Path(subfolder or "")
+        if inner.is_absolute() or ".." in inner.parts:
+            raise ValueError(f"subfolder {subfolder!r} must be a relative path inside the folder.")
         folder = Path(path_or_repo_id)
         if folder.is_dir():
             if revision is not None:
@@ -126,14 +132,18 @@ class PretrainedConfig(ComponentConfig):
             raise FileNotFoundError(f"No saved folder at {folder}.")
         else:
             try:
+                prefix = f"{inner.as_posix()}/" if subfolder else ""
                 snapshot = snapshot_download(
-                    str(path_or_repo_id), revision=revision, allow_patterns=[CONFIG_NAME, f"*/{WEIGHTS_NAME}"]
+                    str(path_or_repo_id),
+                    revision=revision,
+                    allow_patterns=[f"{prefix}{CONFIG_NAME}", f"{prefix}*/{WEIGHTS_NAME}"],
                 )
             except (RepositoryNotFoundError, HFValidationError) as e:  # a mistyped local path reads as a repo id
                 raise FileNotFoundError(
                     f"No local folder {folder}, and no Hub repo {path_or_repo_id!r} this machine can read."
                 ) from e
             folder = Path(snapshot)
+        folder = folder / inner
         return cls.from_spec(json.loads((folder / CONFIG_NAME).read_text(encoding="utf-8"))), folder
 
 

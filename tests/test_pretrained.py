@@ -87,6 +87,24 @@ def test_a_string_that_is_neither_a_folder_nor_a_repo_names_both(tmp_path, monke
         PretrainedConfig.load_folder("runs/best")
 
 
+def test_loads_a_saved_folder_inside_a_run_folder(tmp_path, monkeypatch):
+    _Model(depth=2).save_folder(tmp_path / "model", {"module": nn.Linear(3, 2)})
+    assert _Model.load_folder(tmp_path, subfolder="model") == (_Model(depth=2), tmp_path / "model")
+
+    def snapshot_download(repo_id, *, revision, allow_patterns):
+        assert allow_patterns == ["model/config.json", "model/*/model.safetensors"]
+        return str(tmp_path)
+
+    monkeypatch.setattr(pretrained, "snapshot_download", snapshot_download)
+    assert _Model.load_folder("org/run", subfolder="model") == (_Model(depth=2), tmp_path / "model")
+
+
+@pytest.mark.parametrize("subfolder", ["../model", "/model"])
+def test_a_subfolder_stays_inside_the_folder(tmp_path, subfolder):
+    with pytest.raises(ValueError, match="relative path inside"):
+        PretrainedConfig.load_folder(tmp_path, subfolder=subfolder)
+
+
 def test_a_revision_is_refused_for_a_local_folder(tmp_path):
     _Model().save_folder(tmp_path)
     with pytest.raises(ValueError, match="is a local folder"):

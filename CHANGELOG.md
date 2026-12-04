@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning][].
 
 ## [Unreleased]
 
+### Added
+
+- `PretrainedConfig.load_folder(..., subfolder=...)` reads a saved folder inside a local folder or Hub repo, e.g. a
+  run that keeps its model under `model/`. From the Hub it downloads only that folder's config and weights
+
 ## [0.3.0] - 2026-12-04
 
 ### Added
