@@ -13,7 +13,8 @@ and this project adheres to [Semantic Versioning][].
 ### Added
 
 - `PretrainedConfig.load_folder(..., subfolder=...)` reads a saved folder inside a local folder or Hub repo, e.g. a
-  run that keeps its model under `model/`. From the Hub it downloads only that folder's config and weights
+  run that keeps its model under `model/`. It is joined as `huggingface_hub.hf_hub_download` joins it, unescaped
+- From the Hub, `load_folder` no longer downloads the weights of saved folders nested deeper than the one it reads
 
 ## [0.3.0] - 2026-12-04
 
