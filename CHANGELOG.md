@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning][].
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
 ### Added
 
 - A spec whose type is not registered yet loads the module that the ``modelbinder.components`` entry point of its
