@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 import torch
-from huggingface_hub.utils import HFValidationError, RepositoryNotFoundError
+from huggingface_hub.utils import HFValidationError, RepositoryNotFoundError, filter_repo_objects
 from pydantic import ValidationError
 from safetensors import safe_open
 from torch import nn
@@ -63,9 +64,8 @@ def test_loads_as_the_expected_family(tmp_path):
 def test_loads_a_hub_snapshot_at_the_requested_revision(tmp_path, monkeypatch):
     _Model().save_folder(tmp_path)
 
-    def snapshot_download(repo_id, *, revision, allow_patterns):
+    def snapshot_download(repo_id, *, revision, allow_patterns, ignore_patterns):
         assert (repo_id, revision) == ("org/model", "test-revision")
-        assert allow_patterns == ["config.json", "*/model.safetensors"]  # not the card or other files
         return str(tmp_path)
 
     monkeypatch.setattr(pretrained, "snapshot_download", snapshot_download)
@@ -85,6 +85,36 @@ def test_a_string_that_is_neither_a_folder_nor_a_repo_names_both(tmp_path, monke
     monkeypatch.setattr(pretrained, "snapshot_download", snapshot_download)
     with pytest.raises(FileNotFoundError, match="No local folder runs/best, and no Hub repo 'runs/best'"):
         PretrainedConfig.load_folder("runs/best")
+
+
+@pytest.mark.parametrize(("subfolder", "expected"), [(None, _Model(depth=1)), ("model", _Model(depth=2))])
+def test_downloads_only_the_saved_folder_asked_for(tmp_path, monkeypatch, subfolder, expected):
+    repo, snapshot = tmp_path / "repo", tmp_path / "snapshot"
+    _Model(depth=1).save_folder(repo, {"module": nn.Linear(3, 2)})  # a run: its own config, a model inside
+    _Model(depth=2).save_folder(repo / "model", {"module": nn.Linear(3, 2)})
+    _Model(depth=3).save_folder(repo / "model" / "old", {"module": nn.Linear(3, 2)})
+
+    def snapshot_download(repo_id, *, revision, allow_patterns, ignore_patterns):  # filters as the Hub does
+        files = [f.relative_to(repo).as_posix() for f in repo.rglob("*") if f.is_file()]
+        for name in filter_repo_objects(files, allow_patterns=allow_patterns, ignore_patterns=ignore_patterns):
+            (snapshot / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(repo / name, snapshot / name)
+        return str(snapshot)
+
+    monkeypatch.setattr(pretrained, "snapshot_download", snapshot_download)
+    config, folder = _Model.load_folder("org/run", subfolder=subfolder)
+    assert config == expected
+    assert sorted(f.relative_to(folder).as_posix() for f in folder.rglob("*") if f.is_file()) == [
+        "config.json",
+        "module/model.safetensors",
+    ]
+    assert _Model.load_folder(repo, subfolder=subfolder) == (expected, repo / (subfolder or ""))
+
+
+def test_a_missing_subfolder_is_named(tmp_path):
+    _Model().save_folder(tmp_path)
+    with pytest.raises(FileNotFoundError, match="No saved folder 'modle'"):
+        PretrainedConfig.load_folder(tmp_path, subfolder="modle")
 
 
 def test_a_revision_is_refused_for_a_local_folder(tmp_path):
