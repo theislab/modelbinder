@@ -19,6 +19,8 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Typing :: Typed",
 ]
 dynamic = [ "version" ]
 dependencies = [
@@ -39,7 +41,6 @@ urls.Source = "https://github.com/theislab/modelbinder"
 
 [dependency-groups]
 dev = [
-  "prek",
   "twine>=4.0.2",
 ]
 test = [
@@ -62,19 +63,31 @@ doc = [
   "sphinxcontrib-katex",
   "sphinxext-opengraph",
 ]
+typecheck = [
+  "mypy",
+]
 
 [tool.hatch]
 # Version comes from the git tag (hatch-vcs); `[project] version` is intentionally absent.
 version.source = "vcs"
+build.targets.sdist.exclude = [ "/docs", "/tests" ]
 envs.default.installer = "uv"
 envs.default.dependency-groups = [ "dev" ]
 envs.docs.scripts.build = "sphinx-build -M html docs docs/_build -W {args}"
 envs.docs.scripts.clean = "git clean -fdX -- {args:docs}"
 envs.docs.scripts.open = "python -m webbrowser -t docs/_build/html/index.html"
 envs.docs.dependency-groups = [ "doc" ]
+envs.hatch-check-code.dependencies = [ "prek" ]
+envs.hatch-check-code.scripts.lint-check = "echo 'try `hatch check code --fix`'; false"
+envs.hatch-check-code.scripts.lint-fix = "prek run -a --no-group=format --no-group=typecheck"
+envs.hatch-check-fmt.dependencies = [ "prek" ]
+envs.hatch-check-fmt.scripts.format-check = "echo 'try `hatch check fmt --fix`'; false"
+envs.hatch-check-fmt.scripts.format-fix = "prek run -a --group=format --no-group=typecheck"
+envs.hatch-check-types.scripts.check = [ "mypy" ]
+envs.hatch-check-types.dependency-groups = [ "typecheck", "test" ]
 envs.hatch-test.matrix = [
-  # Test every supported Python version with normal deps
-  { deps = [ "stable" ], python = [ "3.12", "3.13", "3.14" ] },
+  # Test the lowest and highest supported Python versions with normal deps
+  { deps = [ "stable" ], python = [ "3.12", "3.14" ] },
   # Test the newest supported Python version also with pre-release deps
   { deps = [ "pre" ], python = [ "3.14" ] },
 ]
@@ -123,24 +136,23 @@ lint.per-file-ignores."docs/*" = [ "D", "I" ]
 lint.per-file-ignores."tests/*" = [ "D" ]
 lint.pydocstyle.convention = "numpy"
 
-[tool.pyright]
-pythonVersion = "3.12"
+[tool.mypy]
+files = [ "src", "tests" ]
 
 [tool.pytest]
-ini_options.testpaths = [ "tests" ]
-ini_options.addopts = [
+addopts = [
   "--import-mode=importlib", # allow using test files with same name
-  "--strict-markers",
-  "--strict-config",
 ]
-ini_options.filterwarnings = [ "error" ]
+filterwarnings = [ "error" ]
+strict = true
+testpaths = [ "tests" ]
 
 [tool.coverage]
+run.source = [ "modelbinder" ]
 run.omit = [
   "**/test_*.py",
 ]
 run.patch = [ "subprocess" ]
-run.source = [ "modelbinder" ]
 
 [tool.cruft]
 skip = [
@@ -149,6 +161,7 @@ skip = [
   "src/**/__init__.py",
   "src/**/basic.py",
   "docs/api.md",
+  "docs/api",
   "docs/changelog.md",
   "docs/references.bib",
   "docs/references.md",
