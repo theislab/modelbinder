@@ -76,7 +76,7 @@ class ComponentConfig(BaseModel):
         if version < target.__version__:
             fields = target.migrate_spec(fields, from_version=version)
         if target is not cls:
-            return target.model_validate(fields, context=info.context)  # pyright: ignore[reportReturnType]
+            return target.model_validate(fields, context=info.context)
         return handler(fields)
 
     @classmethod
@@ -106,7 +106,7 @@ class ComponentConfig(BaseModel):
         super().__init__(**data)
 
     # as on pydantic's own __init__, so model_validate does not call it and validate twice
-    __init__.__pydantic_base_init__ = True  # pyright: ignore[reportFunctionMemberAccess]
+    __init__.__pydantic_base_init__ = True  # type: ignore[attr-defined]
 
     def model_copy(self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self:
         """As pydantic's, but a copy with ``update`` is validated; pydantic's skips validation."""
