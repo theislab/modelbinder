@@ -176,7 +176,7 @@ def test_older_specs_load(family, spec, expected):
     [
         lambda: _Widget().model_copy(update={"width": 0}),
         lambda: _Widget.model_construct(width=0),
-        lambda: _Renamed(size=2),  # pyright: ignore[reportCallIssue]
+        lambda: _Renamed(size=2),  # type: ignore[call-arg]
     ],
     ids=["copy", "construct", "constructor_does_not_migrate"],
 )
