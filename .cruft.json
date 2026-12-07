@@ -1,0 +1,44 @@
+{
+  "template": "https://github.com/scverse/cookiecutter-scverse",
+  "commit": "67c264758cdbe8e127a6434ba8f8db9a1609d2ef",
+  "checkout": "67c264758c",
+  "context": {
+    "cookiecutter": {
+      "project_name": "modelbinder",
+      "package_name": "modelbinder",
+      "project_description": "Portable component specs and pretrained weights in the Hugging Face Hub layout",
+      "author_full_name": "Selman Ozleyen",
+      "author_email": "syozleyen@gmail.com",
+      "github_user": "theislab",
+      "github_repo": "modelbinder",
+      "license": "MIT License",
+      "ide_integration": true,
+      "issue_categorization": "issue types",
+      "_copy_without_render": [
+        ".github/workflows/build.yaml",
+        ".github/workflows/test.yaml",
+        "docs/_templates/autosummary/**.rst"
+      ],
+      "_exclude_on_template_update": [
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "docs/api.md",
+        "docs/index.md",
+        "docs/notebooks/example.ipynb",
+        "docs/references.bib",
+        "docs/references.md",
+        "src/**",
+        "tests/**"
+      ],
+      "_render_devdocs": false,
+      "_jinja2_env_vars": {
+        "lstrip_blocks": true,
+        "trim_blocks": true
+      },
+      "_template": "https://github.com/scverse/cookiecutter-scverse",
+      "_commit": "67c264758cdbe8e127a6434ba8f8db9a1609d2ef"
+    }
+  },
+  "directory": null
+}
