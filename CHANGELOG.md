@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning][].
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Added
 
 - `ComponentConfig.from_spec()` accepts an omitted `version` for each component, including nested ones.
