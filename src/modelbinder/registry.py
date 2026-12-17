@@ -55,18 +55,19 @@ class ComponentConfig(BaseModel):
             raise ValueError(f"{cls.__name__} is a family base; give a spec with a 'type', or a member.")
         if not (isinstance(value, Mapping) and "type" in value):
             return handler(value)
-        if "version" not in value:
-            raise ValueError("A spec requires a 'version'.")
-        type_id, version = value["type"], value["version"]
+        type_id = value["type"]
         if not isinstance(type_id, str):
             raise ValueError(f"A spec's type is a string, got {type_id!r}.")
-        if type(version) is not int or version < 1:
+        version = value.get("version")
+        if "version" in value and (type(version) is not int or version < 1):
             raise ValueError(f"A spec's version is a positive integer, got {version!r}.")
         target = _REGISTRY.get(type_id)
         if target is None:
             target = _discover(type_id)
         if not issubclass(target, cls):
             raise ValueError(f"type {type_id!r} ({target.__name__}) is not a {cls.__name__}.")
+        if version is None:
+            version = target.__version__
         if version > target.__version__:
             raise ValueError(
                 f"{type_id!r} spec has version {version}, newer than the {target.__version__} this install reads; "
@@ -134,7 +135,13 @@ class ComponentConfig(BaseModel):
 
     @classmethod
     def from_spec(cls, spec: Mapping[str, object]) -> Self:
-        """Parse a spec with a type and version, rejecting types outside this family."""
+        """Parse a typed spec, rejecting types outside this family.
+
+        In hand-written configs, you can omit ``version`` to use the installed schema for that ``type``.
+        Each nested component resolves its own version. Upgrading a package can therefore change how
+        an unversioned spec is interpreted. For reproducibility, pin each version or save the result
+        of :meth:`to_spec`, which always includes the resolved versions.
+        """
         if isinstance(spec, Mapping) and "type" not in spec:  # a registered class would validate it as bare fields
             raise ValidationError.from_exception_data(
                 cls.__name__, [{"type": "missing", "loc": ("type",), "input": spec}]
