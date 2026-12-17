@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning][].
 
 ## [Unreleased]
 
+### Added
+
+- `ComponentConfig.from_spec()` accepts an omitted `version` for each component, including nested ones.
+  It uses the installed schema for that type. Saved specs still include every version.
+
 ## [0.3.1] - 2026-12-04
 
 ### Added

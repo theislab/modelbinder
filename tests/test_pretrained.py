@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 from pathlib import Path
@@ -52,6 +53,14 @@ def test_round_trips_spec_and_modules(tmp_path):
     assert load_modules(folder, {"module": restored}) == ([], [])
     torch.testing.assert_close(restored.state_dict(), linear.state_dict(), rtol=0, atol=0)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["config.json", "module"]  # no model card by default
+
+
+def test_save_folder_pins_omitted_versions(tmp_path):
+    config = PretrainedConfig.from_spec({"type": "tests.pretrained.model", "head": {"type": "tests.pretrained.head"}})
+    config.save_folder(tmp_path)
+    saved = json.loads((tmp_path / "config.json").read_text())
+    assert saved["version"] == 1
+    assert saved["head"]["version"] == 1
 
 
 def test_loads_as_the_expected_family(tmp_path):

@@ -108,8 +108,8 @@ def test_round_trips_through_a_json_spec(config):
     [
         (ComponentConfig, {"type": "tests.nonexistent", "version": 1}, "Unknown type"),
         (ComponentConfig, {"type": ["tests.widget"], "version": 1}, "is a string"),
-        (ComponentConfig, {"type": "tests.widget"}, "requires a 'version'"),
-        (_Encoders, {"type": "tests.encoders", "version": 1, "one": {"type": "tests.one_hot"}}, "requires a 'version'"),
+        (ComponentConfig, {"type": "tests.widget", "version": None}, "positive integer"),
+        (_Encoders, {"type": "tests.encoders", "one": {"type": "tests.one_hot", "version": None}}, "positive integer"),
         (
             _Encoders,
             {"type": "tests.encoders", "version": 1, "one": {"type": "tests.widget", "version": 1}},
@@ -127,8 +127,8 @@ def test_round_trips_through_a_json_spec(config):
     ids=[
         "unknown_type",
         "list_type",
-        "missing_version",
-        "nested_missing_version",
+        "null_version",
+        "nested_null_version",
         "wrong_family",
         "family_needs_type",
         "newer_version",
@@ -143,6 +143,22 @@ def test_round_trips_through_a_json_spec(config):
 def test_bad_specs_are_rejected(family, spec, match):
     with pytest.raises(ValidationError, match=match):
         family.from_spec(spec)
+
+
+def test_omitted_versions_resolve_per_component():
+    config = ComponentConfig.from_spec({"type": "tests.renamed_holder", "inner": {"type": "tests.renamed", "width": 2}})
+    assert config.to_spec() == {
+        "type": "tests.renamed_holder",
+        "version": 3,
+        "inner": {"type": "tests.renamed", "version": 2, "width": 2},
+    }
+
+
+def test_unversioned_parent_still_migrates_explicitly_versioned_child():
+    config = _RenamedHolder.from_spec(
+        {"type": "tests.renamed_holder", "inner": {"type": "tests.renamed", "version": 1, "size": 2}}
+    )
+    assert config == _RenamedHolder(inner=_Renamed(width=2))
 
 
 _HOLDER_V2 = {"type": "tests.renamed_holder", "version": 2}
@@ -346,12 +362,13 @@ def test_an_unknown_namespace_is_imported_from_its_entry_point(plugins):
     plugins(
         "plugin_pkg",
         "from modelbinder.registry import ComponentConfig, component\n"
-        "@component('plugin_pkg.thing')\n"
+        "@component('plugin_pkg.thing', version=4)\n"
         "class Thing(ComponentConfig):\n"
         "    n: int = 1\n",
     )
-    config = ComponentConfig.from_spec({"type": "plugin_pkg.thing", "version": 1, "n": 2})
-    assert type(config).__module__ == "plugin_pkg" and config.to_spec()["n"] == 2
+    config = ComponentConfig.from_spec({"type": "plugin_pkg.thing", "n": 2})
+    assert type(config).__module__ == "plugin_pkg"
+    assert config.to_spec() == {"type": "plugin_pkg.thing", "version": 4, "n": 2}
     with pytest.raises(ValidationError, match=r"'plugin_pkg' registers \['plugin_pkg.thing'\]. Check the spelling"):
         ComponentConfig.from_spec({"type": "plugin_pkg.missing", "version": 1})
 
