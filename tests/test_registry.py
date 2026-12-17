@@ -154,13 +154,6 @@ def test_omitted_versions_resolve_per_component():
     }
 
 
-def test_unversioned_parent_still_migrates_explicitly_versioned_child():
-    config = _RenamedHolder.from_spec(
-        {"type": "tests.renamed_holder", "inner": {"type": "tests.renamed", "version": 1, "size": 2}}
-    )
-    assert config == _RenamedHolder(inner=_Renamed(width=2))
-
-
 _HOLDER_V2 = {"type": "tests.renamed_holder", "version": 2}
 
 
@@ -180,8 +173,20 @@ _HOLDER_V2 = {"type": "tests.renamed_holder", "version": 2}
             _RenamedHolder(inner=_Renamed(width=2)),
         ),
         (_RenamedHolder, {**_HOLDER_V2, "child": {"width": 2}}, _RenamedHolder(inner=_Renamed(width=2))),
+        (
+            _RenamedHolder,
+            {"type": "tests.renamed_holder", "inner": {"type": "tests.renamed", "version": 1, "size": 2}},
+            _RenamedHolder(inner=_Renamed(width=2)),
+        ),
     ],
-    ids=["renamed_v1", "renamed_v1_via_family", "nested_old", "nested_current", "nested_untagged"],
+    ids=[
+        "renamed_v1",
+        "renamed_v1_via_family",
+        "nested_old",
+        "nested_current",
+        "nested_untagged",
+        "unversioned_parent",
+    ],
 )
 def test_older_specs_load(family, spec, expected):
     assert family.from_spec(spec) == expected
@@ -378,6 +383,12 @@ def test_a_namespace_without_an_entry_point_is_never_imported(plugins, tmp_path)
     with pytest.raises(ValidationError, match="under the 'sneaky_pkg' namespace"):
         ComponentConfig.from_spec({"type": "sneaky_pkg.thing", "version": 1})
     assert not (tmp_path / "sneaky_pkg.py.imported").exists()
+
+
+def test_invalid_version_is_rejected_before_plugin_import(plugins):
+    plugins("broken_pkg", "raise AssertionError('unexpected plugin import')\n")
+    with pytest.raises(ValidationError, match="positive integer"):
+        ComponentConfig.from_spec({"type": "broken_pkg.thing", "version": None})
 
 
 def test_an_entry_point_that_fails_to_import_raises_its_import_error(plugins):

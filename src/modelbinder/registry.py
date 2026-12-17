@@ -58,14 +58,16 @@ class ComponentConfig(BaseModel):
         type_id = value["type"]
         if not isinstance(type_id, str):
             raise ValueError(f"A spec's type is a string, got {type_id!r}.")
+        version = value.get("version")
+        if "version" in value and (type(version) is not int or version < 1):
+            raise ValueError(f"A spec's version is a positive integer, got {version!r}.")
         target = _REGISTRY.get(type_id)
         if target is None:
             target = _discover(type_id)
         if not issubclass(target, cls):
             raise ValueError(f"type {type_id!r} ({target.__name__}) is not a {cls.__name__}.")
-        version = value.get("version", target.__version__)
-        if type(version) is not int or version < 1:
-            raise ValueError(f"A spec's version is a positive integer, got {version!r}.")
+        if version is None:
+            version = target.__version__
         if version > target.__version__:
             raise ValueError(
                 f"{type_id!r} spec has version {version}, newer than the {target.__version__} this install reads; "
